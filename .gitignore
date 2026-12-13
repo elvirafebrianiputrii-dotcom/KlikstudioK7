@@ -1,0 +1,17 @@
+# database lokal & rahasia
+*.db
+*.sqlite3
+.env
+.streamlit/secrets.toml
+
+# python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
