@@ -8,6 +8,7 @@ Peran: Owner (laporan & akses), Admin (operasional penuh), Petugas (booking & no
 import base64
 import html
 import importlib
+import os
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
@@ -22,7 +23,6 @@ importlib.reload(dbx)
 from database import fmt_jam, rupiah, tgl_id
 
 ASSETS = Path(__file__).parent / "assets"
-SEED_CONTOH = True          # ubah ke False kalau tidak mau data contoh (Rina, Dimas, dst.)
 
 logo_icon = ASSETS / "logo_icon_transparent.png"
 st.set_page_config(page_title="KlikStudio",
@@ -386,7 +386,15 @@ def page_login():
         H('<div class="login-note">Akun baru dapat dibuat melalui pilihan Sign Up.</div>')
 
 
-dbx.init_db(SEED_CONTOH)
+dbx.init_db(seed_contoh=False)
+auto_seed_live = (os.environ.get("KLIKSTUDIO_AUTO_SEED") == "1"
+                  or os.environ.get("STREAMLIT_RUNTIME_ENV") == "cloud"
+                  or os.environ.get("STREAMLIT_SHARING_MODE") == "cloud")
+if auto_seed_live:
+    dbx.siapkan_akun_demo()
+    if not dbx.one("SELECT 1 FROM booking LIMIT 1"):
+        import seed_simulasi
+        seed_simulasi.isi_simulasi(bulan=3, seed=42)
 if not st.session_state.get("admin"):
     page_login()
     st.stop()
@@ -479,8 +487,10 @@ def page_beranda():
                 ok, msg = dbx.ubah_status(bk["id_booking"], "Dikonfirmasi", aktor=ak())
                 flash("success" if ok else "error", msg)
                 st.rerun()
+            alasan = st.text_input("Alasan pembatalan", key=f"db_alasan_{bk['id_booking']}",
+                                   placeholder="contoh: pelanggan meminta jadwal ulang")
             if kmn.boleh(ak(), "booking_batal") and cb2.button("✖️ Batalkan", key=f"db_{bk['id_booking']}"):
-                ok, msg = dbx.ubah_status(bk["id_booking"], "Dibatalkan", aktor=ak())
+                ok, msg = dbx.ubah_status(bk["id_booking"], "Dibatalkan", aktor=ak(), alasan=alasan)
                 flash("success" if ok else "error", msg)
                 st.rerun()
 
@@ -791,12 +801,20 @@ def tab_riwayat():
         pilihan = [s for s in dbx.STATUS_BOOKING if s != b["status_booking"]
                    and (s != "Dibatalkan" or kmn.boleh(ak(), "booking_batal"))]
         baru = s1.selectbox(f"Ubah status (saat ini: {b['status_booking']})", pilihan, key=f"st_{pid}_{b['status_booking']}")
+        alasan = None
+        if baru == "Dibatalkan":
+            alasan = st.text_input("Alasan pembatalan", key=f"st_alasan_{pid}",
+                                   placeholder="contoh: pelanggan membatalkan")
         if s2.button("Terapkan", key=f"ap_{pid}", type="primary"):
-            ok, msg = dbx.ubah_status(pid, baru, aktor=ak())
+            ok, msg = dbx.ubah_status(pid, baru, aktor=ak(), alasan=alasan)
             flash("success" if ok else "error", msg)
             st.rerun()
         st.caption("Aturan: Menunggu → Dikonfirmasi → Selesai. Menunggu tidak boleh langsung Selesai. "
                    "Dibatalkan melepas slot.")
+        if b["status_booking"] == "Dibatalkan":
+            st.caption(
+                f"Pembuat: {b['pembuat_username'] or '-'} · Pembatal: {b['pembatal_username'] or '-'} · "
+                f"Waktu: {b['dibatalkan_pada'] or '-'} · Alasan: {b['alasan_pembatalan'] or '-'}")
 
         if b["nomor_antrean"]:
             st.download_button("⬇️ Unduh Nota (.txt)", dbx.nota_txt(b).encode("utf-8"),
@@ -812,13 +830,6 @@ def tab_riwayat():
                               format_func=lambda i: f"{pk[i]['nama_paket']} · {pk[i]['durasi_sesi']} mnt")
             if st.button("💾 Simpan perubahan", key=f"es_{pid}", type="primary"):
                 ok, msg = dbx.edit_booking(pid, en, et, ep, aktor=ak())
-                flash("success" if ok else "error", msg)
-                st.rerun()
-    if kmn.boleh(ak(), "booking_hapus"):
-        with st.expander("🗑️ Hapus booking"):
-            yakin = st.checkbox("Saya yakin ingin menghapus booking ini (nota ikut terhapus, slot dilepas).", key=f"hy_{pid}")
-            if st.button("Hapus Booking", key=f"hx_{pid}", disabled=not yakin):
-                ok, msg = dbx.hapus_booking(pid, aktor=ak())
                 flash("success" if ok else "error", msg)
                 st.rerun()
 
@@ -885,16 +896,52 @@ def page_laporan():
             return
     rk = laporan.rekap_periode(a, z)
     st.caption(f"Periode: {tgl_id(a.isoformat())} s/d {tgl_id(z.isoformat())}")
+    pembanding = laporan.periode_pembanding(a, z, pilih)
+    rk_pembanding = laporan.rekap_periode(*pembanding) if pembanding else None
+    if pembanding:
+        st.caption(
+            f"Pembanding setara: {tgl_id(pembanding[0].isoformat())} s/d "
+            f"{tgl_id(pembanding[1].isoformat())}")
 
     k1, k2, k3, k4 = st.columns(4, gap="small")
     with k1:
-        metrik("📋", "Total Booking", str(rk["total"]), "semua status", "m-amber")
+        sub = laporan.perubahan_persen(rk["total"], rk_pembanding["total"]) if rk_pembanding else "semua status"
+        metrik("📋", "Total Booking", str(rk["total"]), sub, "m-amber")
     with k2:
-        metrik("💰", "Pendapatan", rupiah(rk["pendapatan"]), "dari booking Selesai", "m-bronze")
+        sub = laporan.perubahan_persen(rk["pendapatan"], rk_pembanding["pendapatan"]) if rk_pembanding else "dari booking Selesai"
+        metrik("💰", "Pendapatan", rupiah(rk["pendapatan"]), sub, "m-bronze")
     with k3:
-        metrik("✅", "Selesai", str(rk["status"]["Selesai"]), f"{rk['status']['Dibatalkan']} dibatalkan", "m-amber")
+        sub = laporan.perubahan_persen(rk["status"]["Selesai"], rk_pembanding["status"]["Selesai"]) \
+            if rk_pembanding else f"{rk['status']['Dibatalkan']} dibatalkan"
+        metrik("✅", "Selesai", str(rk["status"]["Selesai"]), sub, "m-amber")
     with k4:
-        metrik("👥", "Pelanggan Unik", str(rk["pelanggan_unik"]), "tanpa booking batal", "m-bronze")
+        sub = laporan.perubahan_persen(rk["pelanggan_unik"], rk_pembanding["pelanggan_unik"]) \
+            if rk_pembanding else "tanpa booking batal"
+        metrik("👥", "Pelanggan Unik", str(rk["pelanggan_unik"]), sub, "m-bronze")
+
+    sect("Kondisi saat ini", "KPI ini tidak berubah saat filter periode diganti")
+    saat_ini = laporan.rekap_saat_ini(hari)
+    c1, c2, c3 = st.columns(3, gap="small")
+    with c1:
+        metrik("⏳", "Menunggu Konfirmasi", str(saat_ini["menunggu"]),
+               "booking aktif yang perlu ditindaklanjuti", "m-amber")
+    with c2:
+        metrik("🕘", "Slot Tersedia Hari Ini", str(saat_ini["slot_tersedia_hari_ini"]),
+               "status Tersedia pada tanggal hari ini", "m-bronze")
+    with c3:
+        metrik("📅", "Dikonfirmasi Mendatang", str(saat_ini["konfirmasi_mendatang"]),
+               "jadwal setelah hari ini", "m-amber")
+
+    sect("Prioritas tindak lanjut", "Daftar booking Menunggu terdekat")
+    prioritas = laporan.prioritas_tindak_lanjut(hari)
+    tabel(["ID", "Tanggal", "Jam", "Pelanggan", "Paket", "Tindakan"],
+          [[p["id_booking"], tgl_id(p["tanggal"]), f"{fmt_jam(p['jam_mulai'])}-{fmt_jam(p['jam_selesai'])}",
+            p["nama_pelanggan"], p["nama_paket"], "Konfirmasi atau hubungi pelanggan"] for p in prioritas],
+          kosong="Tidak ada booking Menunggu yang perlu ditindaklanjuti.")
+    if prioritas:
+        st.info(
+            f"Rekomendasi: konfirmasi {len(prioritas)} booking terdekat terlebih dahulu. "
+            "Jika pelanggan tidak dapat hadir, batalkan dengan alasan dan lepaskan slot.")
 
     sect("Pendapatan", "per hari (periode panjang dikelompokkan per bulan)")
     harian = laporan.rekap_harian(a, z)

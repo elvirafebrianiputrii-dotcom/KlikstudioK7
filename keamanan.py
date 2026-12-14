@@ -27,7 +27,6 @@ IZIN = {
     "booking_status":     {ADMIN, PETUGAS},   # Dikonfirmasi / Selesai
     "booking_edit":       {ADMIN, PETUGAS},
     "booking_batal":      {ADMIN},            # hanya Admin
-    "booking_hapus":      {ADMIN},
     "studio_kelola":      {ADMIN},            # jam operasional, slot, paket foto
     "pelanggan_kelola":   {ADMIN},
     "laporan_lihat":      {OWNER, ADMIN},

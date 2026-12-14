@@ -74,7 +74,10 @@ CREATE TABLE IF NOT EXISTS booking (
     id_jadwal      INTEGER NOT NULL REFERENCES jadwal_studio(id_jadwal),
     status_booking TEXT NOT NULL DEFAULT 'Menunggu'
                    CHECK (status_booking IN ('Menunggu','Dikonfirmasi','Selesai','Dibatalkan')),
-    dibuat_pada    TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    dibuat_pada    TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    dibatalkan_oleh INTEGER REFERENCES admin(id_admin),
+    dibatalkan_pada TEXT,
+    alasan_pembatalan TEXT
 );
 CREATE TABLE IF NOT EXISTS nota_antrean (
     id_nota         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -104,12 +107,16 @@ SELECT b.id_booking, b.status_booking, b.id_pelanggan, b.id_paket, b.id_jadwal,
        p.nama_pelanggan, p.no_telepon,
        f.nama_paket, f.durasi_sesi, f.harga,
        j.tanggal, j.jam_mulai, j.jam_selesai,
-       n.id_nota, n.nomor_antrean, n.tanggal_antrean, n.waktu_terbit
+       n.id_nota, n.nomor_antrean, n.tanggal_antrean, n.waktu_terbit,
+       b.dibatalkan_oleh, b.dibatalkan_pada, b.alasan_pembatalan,
+       pembuat.username AS pembuat_username, pembatal.username AS pembatal_username
 FROM booking b
 JOIN pelanggan p     ON p.id_pelanggan = b.id_pelanggan
 JOIN paket_foto f    ON f.id_paket     = b.id_paket
 JOIN jadwal_studio j ON j.id_jadwal    = b.id_jadwal
 LEFT JOIN nota_antrean n ON n.id_booking = b.id_booking
+LEFT JOIN admin pembuat ON pembuat.id_admin = b.id_admin
+LEFT JOIN admin pembatal ON pembatal.id_admin = b.dibatalkan_oleh
 """
 
 
@@ -256,6 +263,30 @@ def daftar_admin(username: str, password: str, nama: str = None):
     return True, "Pendaftaran berhasil. Akun Anda menunggu persetujuan Owner sebelum bisa dipakai."
 
 
+def siapkan_akun_demo() -> int:
+    """Buat atau reset tiga akun demo simulasi untuk URL live."""
+    akun = [
+        ("owner_demo", "Demo1234", "Owner"),
+        ("admin_demo", "Demo1234", "Admin"),
+        ("petugas_demo", "Demo1234", "Petugas"),
+    ]
+    dibuat = 0
+    with db() as con:
+        for username, password, peran in akun:
+            ada = con.execute("SELECT id_admin FROM admin WHERE username=? COLLATE NOCASE", (username,)).fetchone()
+            if ada:
+                con.execute(
+                    "UPDATE admin SET password_admin=?, role=?, status_akun='Aktif' WHERE id_admin=?",
+                    (hash_password(password), peran, ada["id_admin"]))
+            else:
+                con.execute(
+                    "INSERT INTO admin (username, password_admin, nama, role, status_akun) "
+                    "VALUES (?, ?, ?, ?, 'Aktif')",
+                    (username, hash_password(password), f"Akun Demo {peran}", peran))
+                dibuat += 1
+    return dibuat
+
+
 def list_akun():
     return rows("""SELECT a.id_admin, a.username, a.nama, a.role AS peran, a.status_akun,
                           COUNT(b.id_booking) AS jml_booking
@@ -350,7 +381,9 @@ def hapus_akun(id_admin: int, aktor=None):
             return False, "Akun tidak ditemukan."
         if t["role"] == OWNER:
             return False, "Akun Owner tidak bisa dihapus."
-        if con.execute("SELECT 1 FROM booking WHERE id_admin=?", (id_admin,)).fetchone():
+        if con.execute(
+                "SELECT 1 FROM booking WHERE id_admin=? OR dibatalkan_oleh=?",
+                (id_admin, id_admin)).fetchone():
             return False, "Akun punya riwayat booking, tidak bisa dihapus."
         con.execute("UPDATE jadwal_studio SET id_admin=NULL WHERE id_admin=?", (id_admin,))
         con.execute("DELETE FROM admin WHERE id_admin=?", (id_admin,))
@@ -693,7 +726,7 @@ def simpan_booking(nama: str, telepon: str, id_paket: int, id_jadwal: int, konfi
     return True, msg, id_b
 
 
-def ubah_status(id_booking: int, baru: str, aktor=None):
+def ubah_status(id_booking: int, baru: str, aktor=None, alasan: str = None):
     izin = "booking_batal" if baru == "Dibatalkan" else "booking_status"
     a, err = _izin(aktor, izin, "membatalkan booking" if baru == "Dibatalkan" else "mengubah status booking")
     if err:
@@ -713,10 +746,22 @@ def ubah_status(id_booking: int, baru: str, aktor=None):
             return False, f"Ditolak sistem: {lama} tidak bisa langsung menjadi {baru}."
         if baru == "Dikonfirmasi":
             terbitkan_nota(con, id_booking)
-        if baru == "Dibatalkan":                      # pembatalan melepas slot
+        if baru == "Dibatalkan":
+            alasan = (alasan or "").strip()
+            if not alasan:
+                if a["id_admin"] is None:
+                    alasan = "Pembatalan data simulasi"
+                else:
+                    return False, "Alasan pembatalan wajib diisi."
             con.execute("UPDATE jadwal_studio SET status_jadwal='Tersedia' WHERE id_jadwal=?", (b["id_jadwal"],))
-        con.execute("UPDATE booking SET status_booking=? WHERE id_booking=?", (baru, id_booking))
-    catat(a, "Status booking diubah", f"#{id_booking}: {lama} -> {baru}")
+            con.execute(
+                "UPDATE booking SET status_booking=?, dibatalkan_oleh=?, dibatalkan_pada=datetime('now','localtime'), "
+                "alasan_pembatalan=? WHERE id_booking=?",
+                (baru, a["id_admin"], alasan, id_booking))
+        else:
+            con.execute("UPDATE booking SET status_booking=? WHERE id_booking=?", (baru, id_booking))
+    catat(a, "Status booking diubah",
+          f"#{id_booking}: {lama} -> {baru}" + (f" | Alasan: {alasan}" if baru == "Dibatalkan" else ""))
     pesan = {"Dikonfirmasi": "Booking dikonfirmasi, nota antrean diterbitkan.",
              "Selesai": "Booking ditandai Selesai.",
              "Dibatalkan": "Booking dibatalkan, slot dilepas dan bisa dipesan kembali."}
@@ -748,19 +793,8 @@ def edit_booking(id_booking: int, nama: str, telepon: str, id_paket: int, aktor=
 
 
 def hapus_booking(id_booking: int, aktor=None):
-    a, err = _izin(aktor, "booking_hapus", "menghapus booking")
-    if err:
-        return False, err
-    with db() as con:
-        b = con.execute("SELECT id_jadwal FROM booking WHERE id_booking=?", (id_booking,)).fetchone()
-        if not b:
-            return False, "Booking tidak ditemukan."
-        con.execute("DELETE FROM nota_antrean WHERE id_booking=?", (id_booking,))
-        con.execute("DELETE FROM booking WHERE id_booking=?", (id_booking,))
-        con.execute("UPDATE jadwal_studio SET status_jadwal='Tersedia' WHERE id_jadwal=? "
-                    "AND status_jadwal='Terpesan'", (b["id_jadwal"],))
-    catat(a, "Booking dihapus", f"#{id_booking}")
-    return True, "Booking dihapus dan slot dilepas."
+    """Booking tidak boleh dihapus fisik; gunakan pembatalan beralasan."""
+    return False, "Ditolak: booking tidak boleh dihapus fisik. Gunakan pembatalan dengan alasan."
 
 
 def get_booking(id_booking: int):
@@ -922,10 +956,21 @@ def _migrasi_admin(con):
     con.execute("UPDATE admin SET role='Petugas' WHERE role='Kasir'")
 
 
+def _migrasi_booking(con):
+    kolom = {r["name"] for r in con.execute("PRAGMA table_info(booking)")}
+    if "dibatalkan_oleh" not in kolom:
+        con.execute("ALTER TABLE booking ADD COLUMN dibatalkan_oleh INTEGER REFERENCES admin(id_admin)")
+    if "dibatalkan_pada" not in kolom:
+        con.execute("ALTER TABLE booking ADD COLUMN dibatalkan_pada TEXT")
+    if "alasan_pembatalan" not in kolom:
+        con.execute("ALTER TABLE booking ADD COLUMN alasan_pembatalan TEXT")
+
+
 def init_db(seed_contoh: bool = True):
     with db() as con:
         con.executescript(SCHEMA)
         _migrasi_admin(con)
+        _migrasi_booking(con)
         if con.execute("SELECT COUNT(*) FROM paket_foto").fetchone()[0] == 0:
             con.executemany("INSERT INTO paket_foto (nama_paket, durasi_sesi, harga) VALUES (?,?,?)",
                             [("Paket Solo", 30, 150000), ("Paket Couple", 60, 300000),

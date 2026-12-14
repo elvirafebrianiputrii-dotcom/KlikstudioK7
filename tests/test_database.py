@@ -47,7 +47,7 @@ class AturanBisnisTest(DasarTest):
         self.assertTrue(ok, msg)
         self.assertEqual(dbx.get_booking(idb)["status_booking"], "Selesai")
 
-        ok, msg = dbx.ubah_status(idb, "Dibatalkan", aktor=self.admin)
+        ok, msg = dbx.ubah_status(idb, "Dibatalkan", aktor=self.admin, alasan="Uji pembatalan")
         self.assertFalse(ok)
         self.assertIn("final", msg)
 
@@ -57,8 +57,21 @@ class AturanBisnisTest(DasarTest):
         ok, msg, idb = dbx.simpan_booking("Dimas", "081234567802", paket["id_paket"],
                                           slots[1]["id_jadwal"], True, aktor=self.kasir)
         self.assertTrue(ok, msg)
-        ok, msg = dbx.ubah_status(idb, "Dibatalkan", aktor=self.admin)
+        ok, msg = dbx.ubah_status(idb, "Dibatalkan", aktor=self.admin, alasan="")
+        self.assertFalse(ok)
+        self.assertIn("Alasan", msg)
+        ok, msg = dbx.ubah_status(idb, "Dibatalkan", aktor=self.admin, alasan="Uji pelepasan slot")
         self.assertTrue(ok, msg)
+        b = dbx.get_booking(idb)
+        self.assertEqual(b["dibatalkan_oleh"], self.admin["id_admin"])
+        self.assertEqual(b["alasan_pembatalan"], "Uji pelepasan slot")
+        self.assertIsNotNone(b["dibatalkan_pada"])
+        self.assertEqual(b["pembuat_username"], "petugas_uji")
+        self.assertEqual(b["pembatal_username"], "admin_uji")
+        ok, msg = dbx.hapus_booking(idb, aktor=self.admin)
+        self.assertFalse(ok)
+        self.assertIn("tidak boleh dihapus", msg)
+        self.assertEqual(dbx.get_booking(idb)["status_booking"], "Dibatalkan")
         sisa = [s["id_jadwal"] for s in dbx.slot_tersedia("2026-12-10", paket["durasi_sesi"])]
         self.assertIn(slots[1]["id_jadwal"], sisa)
 

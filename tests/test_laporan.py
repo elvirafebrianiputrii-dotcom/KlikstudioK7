@@ -55,6 +55,12 @@ class LaporanTest(DasarTest):
         self.assertTrue(ok, msg)
         self.assertEqual(dbx.one("SELECT COUNT(*) c FROM booking")["c"], 3)
 
+    def test_akun_demo_dibuat_dan_bisa_login(self):
+        self.assertEqual(dbx.siapkan_akun_demo(), 3)
+        self.assertEqual(dbx.autentikasi_admin("owner_demo", "Demo1234")["peran"], "Owner")
+        self.assertEqual(dbx.autentikasi_admin("admin_demo", "Demo1234")["peran"], "Admin")
+        self.assertEqual(dbx.autentikasi_admin("petugas_demo", "Demo1234")["peran"], "Petugas")
+
     def test_cek_kesehatan_tanpa_gagal_setelah_demo(self):
         dbx.siapkan_demo(aktor=self.admin)
         hasil = dbx.cek_kesehatan()
@@ -79,13 +85,30 @@ class LaporanTest(DasarTest):
         self.assertIn("Rina", data)
         self.assertEqual(len(data.strip().splitlines()), 2)       # header + 1 baris
 
+    def test_pembanding_setara_dan_kpi_saat_ini(self):
+        import laporan
+        awal, akhir = laporan.periode_pembanding(
+            date(2026, 12, 1), date(2026, 12, 14), "Bulan ini")
+        self.assertEqual((awal, akhir), (date(2026, 11, 1), date(2026, 11, 14)))
+        self.assertIn("Pembanding nol", laporan.perubahan_persen(10, 0))
+        self.assertEqual(laporan.periode_pembanding(
+            date(2026, 12, 1), date(2026, 12, 14), "Semua waktu"), None)
+
+        slots = self._slots()
+        paket = self._paket()
+        dbx.simpan_booking("Rina", "081234567801", paket["id_paket"],
+                           slots[0]["id_jadwal"], False, aktor=self.admin)
+        saat_ini = laporan.rekap_saat_ini(date(2026, 12, 10))
+        self.assertEqual(saat_ini["menunggu"], 1)
+        self.assertEqual(len(laporan.prioritas_tindak_lanjut(date(2026, 12, 10))), 1)
+
     def test_booking_batal_tidak_dihitung_pendapatan_dan_pelanggan_unik(self):
         import laporan
         slots = self._slots()
         paket = self._paket()
         _, _, idb = dbx.simpan_booking("Rina", "081234567801", paket["id_paket"],
                                        slots[0]["id_jadwal"], False, aktor=self.admin)
-        dbx.ubah_status(idb, "Dibatalkan", aktor=self.admin)
+        dbx.ubah_status(idb, "Dibatalkan", aktor=self.admin, alasan="Uji laporan")
         r = laporan.rekap_periode(date(2026, 12, 10), date(2026, 12, 10))   # menerima objek date
         self.assertEqual(r["total"], 1)
         self.assertEqual(r["status"]["Dibatalkan"], 1)

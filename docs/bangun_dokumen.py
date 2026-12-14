@@ -178,6 +178,9 @@ KET = {
     ("booking", "id_jadwal"): "Slot yang dipakai.",
     ("booking", "status_booking"): "Menunggu, Dikonfirmasi, Selesai, atau Dibatalkan.",
     ("booking", "dibuat_pada"): "Waktu pencatatan (otomatis).",
+    ("booking", "dibatalkan_oleh"): "Akun yang membatalkan (foreign key ke admin).",
+    ("booking", "dibatalkan_pada"): "Waktu pembatalan (otomatis).",
+    ("booking", "alasan_pembatalan"): "Alasan pembatalan yang wajib diisi oleh pengguna.",
     ("nota_antrean", "id_nota"): "Kunci utama nota.",
     ("nota_antrean", "id_booking"): "Booking pemilik nota; unik, jadi satu booking maksimal satu nota.",
     ("nota_antrean", "nomor_antrean"): "Nomor urut, mulai 1 untuk setiap tanggal booking.",
@@ -196,6 +199,7 @@ KET = {
 URUTAN = ["admin", "pelanggan", "paket_foto", "jadwal_studio", "booking", "nota_antrean", "pengaturan",
           "jejak_aktivitas"]
 FK = {("jadwal_studio", "id_admin"): "admin", ("booking", "id_admin"): "admin",
+      ("booking", "dibatalkan_oleh"): "admin",
       ("booking", "id_pelanggan"): "pelanggan", ("booking", "id_paket"): "paket_foto",
       ("booking", "id_jadwal"): "jadwal_studio", ("nota_antrean", "id_booking"): "booking"}
 
@@ -214,7 +218,8 @@ class ERD(Flowable):
         "jejak_aktivitas": (345, 395, ["PK id_jejak", "waktu", "id_admin", "username", "peran", "aksi", "detail"]),
         "pelanggan": (4, 225, ["PK id_pelanggan", "nama_pelanggan", "no_telepon (unik)"]),
         "booking": (178, 195, ["PK id_booking", "FK id_admin", "FK id_pelanggan", "FK id_paket", "FK id_jadwal",
-                               "status_booking", "dibuat_pada"]),
+                               "status_booking", "dibuat_pada", "FK dibatalkan_oleh", "dibatalkan_pada",
+                               "alasan_pembatalan"]),
         "paket_foto": (352, 225, ["PK id_paket", "nama_paket", "durasi_sesi", "harga"]),
         "jadwal_studio": (4, 40, ["PK id_jadwal", "tanggal", "jam_mulai", "jam_selesai", "status_jadwal",
                                   "FK id_admin"]),
@@ -380,7 +385,7 @@ class Wireframe(Flowable):
 def dok_akses():
     nm = {"booking_buat": "Membuat booking baru", "booking_status": "Mengubah status ke Dikonfirmasi / Selesai",
           "booking_edit": "Mengedit data booking", "booking_batal": "Membatalkan booking",
-          "booking_hapus": "Menghapus booking", "studio_kelola": "Mengelola jam operasional, slot, dan paket foto",
+          "studio_kelola": "Mengelola jam operasional, slot, dan paket foto",
           "pelanggan_kelola": "Mengelola data pelanggan", "laporan_lihat": "Melihat dasbor dan laporan",
           "jejak_lihat": "Melihat jejak aktivitas", "akun_tambah_petugas": "Menambah akun Petugas",
           "akun_kelola": "Menyetujui/menolak pendaftar, ubah peran, hapus akun, tambah Admin",
@@ -420,7 +425,18 @@ def dok_akses():
         P("Halaman ini dapat dibuka Owner dan Admin. Pengguna memilih periode, lalu seluruh angka, grafik, dan tabel "
           "mengikuti periode itu."),
         Wireframe(), P("Sketsa tata letak halaman Dasbor & Laporan.", "cap"),
-        P("6. Definisi metrik", "h1"),
+        P("6. Empat pertanyaan uji dasbor", "h1"),
+        tabel([["Pertanyaan", "Jawaban untuk KlikStudio"],
+               ["01 Siapa pembacanya dan keputusan apa yang diambil?",
+                "Owner/Pimpinan membaca dasbor untuk memutuskan apakah perlu menghubungi pelanggan Menunggu, menambah slot, atau menyesuaikan jadwal."],
+               ["02 Apa definisi/rumus tiap KPI dan sumber datanya?",
+                "KPI periode dihitung dari booking dan jadwal pada rentang tanggal; pendapatan hanya dari status Selesai. KPI saat ini dihitung dari status aktif hari ini."],
+               ["03 Periode mana yang dipakai dan bagaimana pembanding setaranya?",
+                "Bulan ini dibandingkan dengan bulan lalu sampai tanggal yang sama; 30 hari dibandingkan dengan 30 hari sebelumnya; rentang sendiri dibandingkan dengan rentang sama panjang."],
+               ["04 Tindakan apa yang dipilih dan bagaimana mengecek hasilnya?",
+                "Konfirmasi booking Menunggu atau hubungi pelanggan, lalu cek perubahan jumlah Menunggu, slot tersedia, dan CSV pada periode yang sama."]],
+              [6 * cm, 11 * cm]),
+        P("7. Definisi metrik", "h1"),
         tabel([["Metrik", "Rumus", "Sumber"],
                ["Total Booking", "Jumlah semua booking yang tanggal slotnya berada dalam periode, semua status.", "booking, jadwal_studio"],
                ["Pendapatan", "Jumlah harga paket dari booking berstatus <b>Selesai</b> saja.", "booking, paket_foto"],
@@ -428,11 +444,14 @@ def dok_akses():
                ["Pelanggan Unik", "Pelanggan berbeda yang punya booking bukan Dibatalkan.", "booking, pelanggan"],
                ["Status booking", "Jumlah booking per status (Menunggu, Dikonfirmasi, Selesai, Dibatalkan).", "booking"],
                ["Paket terlaris", "Per paket: jumlah booking bukan Dibatalkan dan pendapatan Selesai, diurutkan dari terbanyak.", "booking, paket_foto"],
-               ["Grafik pendapatan", "Pendapatan per hari; periode lebih dari 62 hari dikelompokkan per bulan.", "laporan.rekap_harian"]],
+               ["Grafik pendapatan", "Pendapatan per hari; periode lebih dari 62 hari dikelompokkan per bulan.", "laporan.rekap_harian"],
+               ["Menunggu Konfirmasi", "Jumlah booking berstatus Menunggu saat ini.", "booking"],
+               ["Slot Tersedia Hari Ini", "Jumlah slot berstatus Tersedia pada tanggal hari ini.", "jadwal_studio"],
+               ["Dikonfirmasi Mendatang", "Jumlah booking Dikonfirmasi dengan tanggal slot setelah hari ini.", "booking, jadwal_studio"]],
               [3.4 * cm, 10 * cm, 3.6 * cm]),
         P("Pendapatan hanya dihitung dari booking Selesai agar tidak menghitung pesanan yang belum terlaksana atau dibatalkan. "
           "Semua angka dihitung di <font name='%s'>laporan.py</font> dan diuji di <font name='%s'>tests/test_laporan.py</font>." % (FM, FM)),
-        P("7. Jejak aktivitas", "h1"),
+        P("8. Jejak aktivitas", "h1"),
         P("Halaman Akses & Jejak menampilkan catatan: Login, Logout, Booking dibuat, Status booking diubah, Booking diedit/dihapus, "
           "Paket/Pelanggan disimpan, Slot dibuat/diubah, Akun dibuat/disetujui/ditolak/dihapus, Peran diubah, Profil diubah, "
           "Sandi diganti, Uji aplikasi dijalankan, dan <b>Akses ditolak</b>.")]
@@ -513,6 +532,23 @@ def dok_hasil():
         per_modul.setdefault(m, [0, 0])
         per_modul[m][0] += 1
         per_modul[m][1] += st == "Lulus"
+    skenario = [
+        ["1", "DB kosong; buka login", "Sign In owner_demo / Demo1234", "Login valid masuk", "Masuk dan menu sesuai peran", "Lulus", "test_alur_ui"],
+        ["2", "Akun aktif; login salah", "Password salah", "Login ditolak", "Tidak masuk; percobaan dicatat", "Lulus", "test_alur_ui"],
+        ["3", "Akun aktif; ganti sandi", "Password lama dan baru", "Sandi baru berlaku", "Password lama ditolak, baru diterima", "Lulus", "test_hak_akses"],
+        ["4", "Login Owner", "owner_demo", "Hanya laporan dan akses", "Menu Owner sesuai matriks", "Lulus", "test_app_smoke"],
+        ["5", "Login Admin", "admin_demo", "Operasional penuh", "Menu Admin lengkap", "Lulus", "test_app_smoke"],
+        ["6", "Login Petugas", "petugas_demo", "Booking dan nota saja", "Menu Petugas sesuai", "Lulus", "test_app_smoke"],
+        ["7", "Petugas panggil backend", "Aksi pembatalan", "Ditolak; data tidak berubah", "Ditolak dan tercatat jejak", "Lulus", "test_hak_akses"],
+        ["8", "Admin batalkan booking", "Alasan wajib", "Status batal, slot tersedia", "Metadata pembatal tersimpan", "Lulus", "test_database"],
+        ["9", "Admin batalkan tanpa alasan", "Alasan kosong", "Ditolak", "Booking tetap aktif", "Lulus", "test_database"],
+        ["10", "Booking Dikonfirmasi", "Ubah status Selesai", "Pendapatan bertambah", "Rekap sesuai transaksi", "Lulus", "test_laporan"],
+        ["11", "Periode berisi data", "Unduh CSV", "Kartu, tabel, CSV sama", "Angka sumber rekap sama", "Lulus", "test_laporan"],
+        ["12", "Rentang tanpa booking", "Pilih tanggal kosong", "Kartu nol dan pesan jelas", "Tidak ada pembagian nol", "Lulus", "test_laporan"],
+        ["13", "Pembanding nol", "Periode awal tanpa data", "Perubahan tidak dihitung", "Pesan pembanding nol", "Lulus", "test_laporan"],
+        ["14", "Folder baru, DB kosong", "pip install -r requirements.txt", "Aplikasi berjalan; akun demo tersedia", "Instalasi lokal siap", "Lulus", "README + pytest"],
+        ["15", "Buka URL live incognito", "URL aplikasi live", "Publik tanpa traceback", "URL masih redirect autentikasi berulang", "Belum", "curl -I -L"],
+    ]
     isi = [P("1. Ringkasan", "h1"),
            tabel([["Item", "Hasil"], ["Perintah", f"<font name='{FM}'>python -m unittest discover -s tests -v</font>"],
                   ["Jumlah tes", n_ringkas], ["Lulus", f"{lulus} dari {total}"],
@@ -538,13 +574,16 @@ def dok_hasil():
         "Rekap laporan cocok dengan transaksi: total, pendapatan (hanya Selesai), per paket, dan pelanggan unik.",
         "Database lama otomatis mendapat kolom peran dan akun tertua menjadi Owner.",
         "Alur UI: Sign Up pertama menjadi Owner, pendaftar kedua tertahan, disetujui, lalu login sebagai Petugas tanpa tombol Batalkan."]) + [
-        P("5. Simulasi data multi-periode", "h1"),
+        P("5. Skenario black-box UAS", "h1"),
+        tabel([["No", "Kondisi / langkah", "Input", "Hasil diharapkan", "Hasil aktual", "Status", "Bukti"]] + skenario,
+              [0.7 * cm, 3.0 * cm, 2.2 * cm, 3.5 * cm, 3.5 * cm, 1.4 * cm, 2.6 * cm]),
+        P("6. Simulasi data multi-periode", "h1"),
         P(f"<font name='{FM}'>seed_simulasi.py</font> dijalankan pada database kosong (3 bulan, seed 42, hasil selalu sama): "
           f"periode {sim['mulai']} s/d {sim['akhir']}, <b>{sim['booking']}</b> booking, <b>{sim['pelanggan_unik']}</b> pelanggan unik, "
           f"pendapatan <b>{dbx.rupiah(sim['pendapatan'])}</b>."),
         tabel([["Periode (30 hari)", "Booking", "Selesai", "Dibatalkan", "Pendapatan"]] + [list(r) for r in per_bulan],
               [6.4 * cm, 2.0 * cm, 2.0 * cm, 2.6 * cm, 4 * cm]),
-        P("6. Pemeriksaan kesehatan data setelah simulasi", "h1"),
+        P("7. Pemeriksaan kesehatan data setelah simulasi", "h1"),
         tabel([["Pemeriksaan", "Hasil", "Keterangan"]] + [[k["cek"], k["status"], k["detail"]] for k in kes],
               [6 * cm, 2.4 * cm, 8.6 * cm]),
         P("Peringatan \"Ada akun Owner aktif\" wajar pada tabel di atas: database simulasi sementara ini sengaja tidak punya akun. "
@@ -561,11 +600,12 @@ def dok_panduan():
            P("2. Menjalankan aplikasi", "h1")] + [
         Paragraph(t, S["li"], bulletText=f"{i}.") for i, t in enumerate([
             "Buka folder proyek di VS Code, lalu buka terminal.",
-            "(Disarankan) Buat virtual environment: <font name='%s'>python -m venv venv</font>, lalu aktifkan "
-            "(<font name='%s'>venv\\Scripts\\activate</font> di Windows)." % (FM, FM),
+            "(Disarankan) Buat virtual environment: <font name='%s'>python -m venv .venv</font>, lalu aktifkan "
+            "(<font name='%s'>.venv\\Scripts\\activate</font> di Windows)." % (FM, FM),
             "Install: <font name='%s'>pip install -r requirements.txt</font>." % FM,
             "Jalankan: <font name='%s'>streamlit run app.py</font>, lalu buka alamat yang tampil (biasanya http://localhost:8501)." % FM,
-            "Opsional, untuk data simulasi beberapa bulan: <font name='%s'>python seed_simulasi.py</font>." % FM], 1)] + [
+            "Opsional, untuk data simulasi beberapa bulan: <font name='%s'>python seed_simulasi.py</font>." % FM,
+            "URL live otomatis menyiapkan akun demo dan data simulasi lintas 3 bulan bila database belum memiliki booking."], 1)] + [
         P("3. Sign Up dan Sign In", "h1"),
         P("Pilih <b>Sign Up</b>, isi username (3-32 karakter: huruf, angka, underscore), password (minimal 8 karakter), dan konfirmasi password. "
           "<b>Akun pertama otomatis menjadi Owner.</b> Akun berikutnya berstatus <i>Menunggu</i> dan baru bisa dipakai setelah Owner menyetujui. "
@@ -586,7 +626,7 @@ def dok_panduan():
         gambar("booking.png", "Gambar 3. Membuat booking"),
         P("Mengubah status booking", "h2"),
         P("Di tab <b>Riwayat &amp; Status</b>, filter data lalu pilih booking. Alurnya: Menunggu " + PANAH + " Dikonfirmasi " + PANAH + " Selesai. "
-          "Menunggu tidak boleh langsung Selesai. Pembatalan (khusus Admin) melepas slot. Booking Selesai dan Dibatalkan tidak bisa diubah lagi."),
+          "Menunggu tidak boleh langsung Selesai. Pembatalan (khusus Admin) wajib mencantumkan alasan, melepas slot, dan menyimpan pembuat, pembatal, serta waktu."),
         P("Nota antrean", "h2"),
         P("Menu <b>Nota Antrean</b> menampilkan nota per tanggal. Nomor antrean mulai dari 001 setiap tanggal booking. Pilih nota untuk "
           "melihat pratinjau lalu klik <b>Unduh Nota (.txt)</b>."),
@@ -601,8 +641,8 @@ def dok_panduan():
         P("5. Panduan untuk Owner dan Admin", "h1"),
         P("Dasbor &amp; Laporan", "h2"),
         P("Pilih periode (Bulan ini, 30 hari terakhir, Tahun ini, Semua waktu, atau Pilih sendiri). Halaman menampilkan Total Booking, Pendapatan "
-          "(dari booking Selesai), jumlah Selesai, Pelanggan Unik, grafik pendapatan, status booking, paket terlaris, dan daftar booking. "
-          "Klik <b>Unduh laporan (.csv)</b> untuk membuka datanya di Excel."),
+          "(dari booking Selesai), jumlah Selesai, Pelanggan Unik, pembanding setara, KPI kondisi saat ini, grafik pendapatan, "
+          "status booking, paket terlaris, daftar prioritas, dan daftar booking. Klik <b>Unduh laporan (.csv)</b> untuk membuka datanya di Excel."),
         gambar("laporan.png", "Gambar 7. Dasbor & Laporan"),
         P("Akses &amp; Jejak", "h2"),
         P("<b>Owner</b> menyetujui atau menolak pendaftar baru (sekaligus menetapkan peran Petugas atau Admin), menambah akun Admin/Petugas, "
@@ -623,8 +663,8 @@ def dok_panduan():
                ["Nomor telepon sudah dipakai pelanggan lain.", "Nomor harus unik; cari pelanggan yang sudah ada."]],
               [7 * cm, 10 * cm]),
         P("7. Mengatur ulang data", "h1"),
-        P("Hapus file <font name='%s'>klikstudio_app.db</font> (aplikasi harus dimatikan) untuk mengosongkan semua data. Saat dijalankan lagi, database baru "
-          "dibuat otomatis dan akun pertama yang mendaftar menjadi Owner. Ubah <font name='%s'>SEED_CONTOH = False</font> di app.py bila tidak ingin data contoh." % (FM, FM))]
+        P("Hapus file <font name='%s'>klikstudio_app.db</font> (aplikasi harus dimatikan) untuk mengosongkan semua data. Saat dijalankan lokal, database baru "
+          "dibuat otomatis dan akun pertama yang mendaftar menjadi Owner. URL live menyiapkan akun demo dan data simulasi secara otomatis." % FM)]
     bangun("04_panduan_pengguna.pdf", "Panduan Pengguna", "Cara memakai KlikStudio untuk Owner, Admin, dan Petugas", isi)
 
 

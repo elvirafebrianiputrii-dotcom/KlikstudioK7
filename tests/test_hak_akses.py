@@ -50,14 +50,14 @@ class HakAksesTest(DasarTest):
                                           slots[0]["id_jadwal"], True, aktor=self.kasir)
         self.assertTrue(ok, msg)
 
-        ok, msg = dbx.ubah_status(idb, "Dibatalkan", aktor=self.kasir)
+        ok, msg = dbx.ubah_status(idb, "Dibatalkan", aktor=self.kasir, alasan="Uji penolakan")
         self.assertFalse(ok)
         self.assertIn("Ditolak", msg)
         self.assertEqual(dbx.get_booking(idb)["status_booking"], "Dikonfirmasi")
         sisa = [s["id_jadwal"] for s in dbx.slot_tersedia("2026-12-10", paket["durasi_sesi"])]
         self.assertNotIn(slots[0]["id_jadwal"], sisa)
 
-        ok, msg = dbx.ubah_status(idb, "Dibatalkan", aktor=self.admin)
+        ok, msg = dbx.ubah_status(idb, "Dibatalkan", aktor=self.admin, alasan="Uji pembatalan")
         self.assertTrue(ok, msg)
         self.assertEqual(dbx.get_booking(idb)["status_booking"], "Dibatalkan")
 

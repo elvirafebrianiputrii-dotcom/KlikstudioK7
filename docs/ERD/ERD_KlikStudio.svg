@@ -79,6 +79,9 @@
     <text x="625" y="740" class="attribute">FK id_jadwal -> jadwal_studio</text>
     <text x="625" y="775" class="attribute">status_booking</text>
     <text x="625" y="810" class="attribute">dibuat_pada</text>
+    <text x="625" y="840" class="attribute">FK dibatalkan_oleh -> admin</text>
+    <text x="625" y="870" class="attribute">dibatalkan_pada</text>
+    <text x="625" y="900" class="attribute">alasan_pembatalan</text>
   </g>
 
   <!-- paket_foto -->
@@ -119,7 +122,7 @@
 
   <!-- Relations -->
   <path d="M480 275 H600" class="relation"/>
-  <text x="520" y="260" class="cardinality">1 : N</text>
+  <text x="520" y="260" class="cardinality">1 : N (id_admin / dibatalkan_oleh)</text>
 
   <path d="M280 450 V850" class="relation"/>
   <text x="294" y="650" class="cardinality">1 : N</text>

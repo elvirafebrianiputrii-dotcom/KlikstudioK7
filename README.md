@@ -75,7 +75,7 @@ Gunakan akun simulasi berikut untuk menguji setiap peran pada URL live. Password
 | `admin_demo` | `Demo1234` | Admin |
 | `petugas_demo` | `Demo1234` | Petugas |
 
-Jika database live masih kosong, daftar `owner_demo` terlebih dahulu melalui **Sign Up**. Akun pertama otomatis menjadi Owner. Setelah itu, daftar `admin_demo` dan `petugas_demo`, lalu setujui keduanya dari menu **Akses & Jejak** sebagai Owner. Jika akun demo sudah dibuat oleh tim, cukup masuk dengan tabel di atas.
+Pada URL live dengan auto-seed aktif, tiga akun demo sudah dibuat otomatis. Jika auto-seed tidak aktif dan database masih kosong, daftar `owner_demo` terlebih dahulu melalui **Sign Up**; akun pertama otomatis menjadi Owner. Setelah itu daftar `admin_demo` dan `petugas_demo`, lalu setujui keduanya dari menu **Akses & Jejak** sebagai Owner.
 
 | Menu | Owner | Admin | Petugas |
 |---|:---:|:---:|:---:|
@@ -130,7 +130,7 @@ Detail lengkap ada di [`docs/02_rancangan_akses_dan_dasbor.pdf`](docs/02_rancang
 
 | Komponen | Versi / kebutuhan |
 |---|---|
-| Python | 3.10 atau lebih baru |
+| Python | 3.12 (sesuai ketentuan UAS) |
 | Streamlit | 1.40 atau lebih baru (`streamlit>=1.40`) |
 | SQLite | Modul bawaan Python |
 | pandas | Versi yang dipasang oleh `requirements.txt` |
@@ -160,6 +160,8 @@ KlikStudio/
 │   ├── test_app_smoke.py   # smoke test tampilan per peran
 │   └── test_alur_ui.py     # alur UI end-to-end
 └── docs/
+    ├── ERD/
+    │   └── ERD_KlikStudio.svg
     ├── 01_erd_dan_kamus_data.pdf
     ├── 02_rancangan_akses_dan_dasbor.pdf
     ├── 03_hasil_pengujian.pdf
@@ -233,7 +235,6 @@ Buka `http://localhost:8501` di browser.
 3. Pilih **Sign In**, lalu masuk ke dashboard.
 
 > File database `klikstudio_app.db` dibuat otomatis dan diabaikan Git. Hapus file itu (saat aplikasi mati) untuk mereset semua data.
-> Ubah `SEED_CONTOH = False` di `app.py` jika tidak ingin data contoh (Rina, Dimas, Salsa).
 > Lokasi database bisa diganti lewat variabel lingkungan `KLIKSTUDIO_DB`.
 
 ### 7. Mengisi data simulasi multi-periode
@@ -247,6 +248,8 @@ python seed_simulasi.py --ulang      # hapus data simulasi lama lalu buat ulang
 ```
 
 Pelanggan simulasi memakai nomor berawalan `08990`, sehingga data asli tidak pernah dihapus. Tanpa `--ulang`, skrip berhenti jika data simulasi sudah ada, dan meminta konfirmasi bila database sudah berisi data asli. Hasilnya selalu sama untuk `--seed` yang sama.
+
+Pada URL live, aplikasi otomatis menyiapkan tiga akun demo dan data simulasi lintas 3 bulan bila database belum memiliki booking. Jadi dosen dapat langsung membuka URL live tanpa menjalankan skrip seed.
 
 > ⚠️ **Streamlit Community Cloud** menyimpan file SQLite di penyimpanan sementara. Data bisa hilang saat aplikasi di-deploy ulang atau restart. Untuk presentasi, siapkan data lewat menu *Uji & Demo* atau jalankan simulasi lagi.
 
