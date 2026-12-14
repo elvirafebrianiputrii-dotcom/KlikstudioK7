@@ -23,12 +23,12 @@ Seluruh antarmuka menggunakan **Bahasa Indonesia**. Ada tiga peran: **Owner** (l
 
 ## 👥 Kelompok 7
 
-| Nama | NIM |
-|---|---|
-| Elvalena Destyananta | 4.52.24.3.08 |
-| Elvira Febriani Putri | 4.52.24.3.09 |
-| Nadilah Nur Adha | 4.52.24.3.19 |
-| Ziyada Ilma Rizqina | 4.52.24.3.29 |
+| Nama | NIM | Peran dalam tim |
+|---|---|---|
+| Elvalena Destyananta | 4.52.24.3.08 | Dokumentasi |
+| Elvira Febriani Putri | 4.52.24.3.09 | Pengembang aplikasi |
+| Nadilah Nur Adha | 4.52.24.3.19 | Pengujian |
+| Ziyada Ilma Rizqina | 4.52.24.3.29 | Ketua tim |
 
 ---
 
@@ -58,6 +58,24 @@ Menunggu  →  Dikonfirmasi  →  Selesai
 ---
 
 ## 🔐 Hak akses per peran
+
+KlikStudio memiliki tiga peran utama:
+
+- **Owner** — mengelola akun, persetujuan pendaftar, peran pengguna, dan melihat laporan.
+- **Admin** — mengelola operasional studio, pelanggan, booking, jadwal, serta laporan.
+- **Petugas** — mencatat booking, mengelola booking harian, dan menerbitkan nota antrean.
+
+### Akun demo untuk URL live
+
+Gunakan akun simulasi berikut untuk menguji setiap peran pada URL live. Password ini hanya untuk demonstrasi dan bukan password produksi.
+
+| Username | Sandi simulasi | Peran |
+|---|---|---|
+| `owner_demo` | `Demo1234` | Owner |
+| `admin_demo` | `Demo1234` | Admin |
+| `petugas_demo` | `Demo1234` | Petugas |
+
+Jika database live masih kosong, daftar `owner_demo` terlebih dahulu melalui **Sign Up**. Akun pertama otomatis menjadi Owner. Setelah itu, daftar `admin_demo` dan `petugas_demo`, lalu setujui keduanya dari menu **Akses & Jejak** sebagai Owner. Jika akun demo sudah dibuat oleh tim, cukup masuk dengan tabel di atas.
 
 | Menu | Owner | Admin | Petugas |
 |---|:---:|:---:|:---:|
@@ -108,12 +126,15 @@ Detail lengkap ada di [`docs/02_rancangan_akses_dan_dasbor.pdf`](docs/02_rancang
 
 ---
 
-## 🧰 Teknologi
+## 🧰 Versi dan teknologi
 
-- **Python** 3.10+
-- **Streamlit** 1.40+ (antarmuka web)
-- **SQLite** (modul bawaan Python, database lokal)
-- **pandas** (grafik pendapatan) dan **Pillow** (logo dan ikon)
+| Komponen | Versi / kebutuhan |
+|---|---|
+| Python | 3.10 atau lebih baru |
+| Streamlit | 1.40 atau lebih baru (`streamlit>=1.40`) |
+| SQLite | Modul bawaan Python |
+| pandas | Versi yang dipasang oleh `requirements.txt` |
+| Pillow | Versi yang dipasang oleh `requirements.txt` |
 
 ---
 
@@ -161,20 +182,20 @@ Buka terminal VS Code, lalu masuk ke folder proyek:
 cd "C:\Users\NAMA\Downloads\KlikStudio"
 ```
 
-### 2. (Disarankan) Buat virtual environment
+### 2. (Disarankan) Buat virtual environment `.venv`
 
 ```bash
-python -m venv venv
+python -m venv .venv
 ```
 
 Aktifkan:
 
 ```bash
 # Windows
-venv\Scripts\activate
+.venv\Scripts\activate
 
 # Mac / Linux
-source venv/bin/activate
+source .venv/bin/activate
 ```
 
 ### 3. Install dependensi
@@ -183,7 +204,21 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 4. Jalankan aplikasi
+### 4. Mulai dari database kosong
+
+Saat pertama dijalankan, aplikasi membuat `klikstudio_app.db` secara otomatis. Untuk memulai ulang dari database kosong, hentikan aplikasi lalu hapus file `klikstudio_app.db` dari folder proyek:
+
+```bash
+# Windows PowerShell
+Remove-Item .\klikstudio_app.db
+
+# Mac / Linux
+rm -f klikstudio_app.db
+```
+
+Jika `KLIKSTUDIO_DB` dipakai untuk menentukan lokasi database, hapus file pada path tersebut. Setelah itu jalankan aplikasi dan daftar akun pertama; akun tersebut otomatis menjadi Owner.
+
+### 5. Jalankan aplikasi
 
 ```bash
 streamlit run app.py
@@ -191,7 +226,7 @@ streamlit run app.py
 
 Buka `http://localhost:8501` di browser.
 
-### 5. Daftar dan masuk
+### 6. Daftar dan masuk
 
 1. Pilih **Sign Up**, isi username (3–32 karakter: huruf, angka, underscore) dan password (minimal 8 karakter).
 2. Akun pertama otomatis menjadi **Owner**. Akun berikutnya menunggu persetujuan Owner di menu *Akses & Jejak*.
@@ -201,7 +236,7 @@ Buka `http://localhost:8501` di browser.
 > Ubah `SEED_CONTOH = False` di `app.py` jika tidak ingin data contoh (Rina, Dimas, Salsa).
 > Lokasi database bisa diganti lewat variabel lingkungan `KLIKSTUDIO_DB`.
 
-### Data simulasi multi-periode
+### 7. Mengisi data simulasi multi-periode
 
 Agar laporan terlihat bermakna, isi data beberapa bulan:
 
@@ -219,8 +254,11 @@ Pelanggan simulasi memakai nomor berawalan `08990`, sehingga data asli tidak per
 
 ## 🧪 Menjalankan tes
 
+Jalankan pytest:
+
 ```bash
-python -m unittest discover -s tests -v
+python -m pip install pytest
+python -m pytest -v
 ```
 
 Tes memakai database sementara, jadi data asli tidak tersentuh. Cakupan: alur booking, bentrok slot, aturan status, pembatalan, hak akses per peran, persetujuan akun, rekap laporan, data simulasi, dan alur tampilan dari Sign Up sampai login per peran.
@@ -248,3 +286,20 @@ python docs/bangun_dokumen.py
 ## 🎨 Tema
 
 Warna utama: krem hangat `#F3EFEA` dengan aksen perunggu `#9C7A54`. Jika file logo di `assets/` tidak ada, aplikasi memakai logo cadangan.
+
+---
+
+## 📖 Sumber dan Alat Bantu
+
+### Sumber rujukan
+
+- Dokumentasi resmi [Streamlit](https://docs.streamlit.io/) untuk struktur aplikasi web dan komponen antarmuka.
+- Dokumentasi resmi [Python](https://docs.python.org/3/) untuk sintaks, modul bawaan, dan SQLite.
+- Dokumentasi resmi [SQLite](https://www.sqlite.org/docs.html) untuk desain dan operasi database.
+- Dokumentasi resmi [pandas](https://pandas.pydata.org/docs/) dan [Pillow](https://pillow.readthedocs.io/) untuk pengolahan data serta aset gambar.
+- Dokumen rancangan dan pengujian yang tersedia dalam folder [`docs/`](docs/) sebagai sumber spesifikasi proyek.
+
+### Alat bantu AI
+
+- **GitHub Copilot** digunakan sebagai alat bantu untuk menyusun dan memeriksa README serta menyelaraskan penjelasan teknis dengan source code.
+- Isi teknis, perintah, versi, struktur folder, dan fitur diperiksa terhadap berkas proyek. AI tidak menggantikan pengujian aplikasi; hasil akhir tetap divalidasi melalui tes dan jalur penggunaan aplikasi.
