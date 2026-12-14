@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200" viewBox="0 0 1600 1200" role="img" aria-labelledby="title description">
+  <title id="title">ERD KlikStudio</title>
+  <desc id="description">Entity relationship diagram matching the KlikStudio SQLite database schema.</desc>
+  <defs>
+    <style>
+      .title { font: 700 30px Arial, sans-serif; fill: #2f2925; }
+      .subtitle { font: 14px Arial, sans-serif; fill: #6e655f; }
+      .box { fill: #ffffff; stroke: #9c7a54; stroke-width: 2; }
+      .header { fill: #9c7a54; }
+      .table-name { font: 700 18px Arial, sans-serif; fill: #ffffff; }
+      .attribute { font: 14px Arial, sans-serif; fill: #2f2925; }
+      .key { font: 700 14px Arial, sans-serif; fill: #2f2925; }
+      .relation { fill: none; stroke: #5f554c; stroke-width: 2; }
+      .logical { fill: none; stroke: #5f554c; stroke-width: 2; stroke-dasharray: 9 7; }
+      .cardinality { font: 700 14px Arial, sans-serif; fill: #5f554c; }
+      .legend { font: 13px Arial, sans-serif; fill: #5f554c; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1200" fill="#f3efea"/>
+  <text x="80" y="55" class="title">ERD KlikStudio</text>
+  <text x="80" y="80" class="subtitle">Diagram relasi database SQLite sesuai struktur aplikasi</text>
+
+  <!-- admin -->
+  <g>
+    <rect x="80" y="100" width="400" height="350" rx="8" class="box"/>
+    <rect x="80" y="100" width="400" height="48" rx="8" class="header"/>
+    <text x="280" y="132" text-anchor="middle" class="table-name">admin</text>
+    <text x="105" y="180" class="key">PK id_admin</text>
+    <text x="105" y="215" class="attribute">username (UNIQUE)</text>
+    <text x="105" y="250" class="attribute">password_admin</text>
+    <text x="105" y="285" class="attribute">nama</text>
+    <text x="105" y="320" class="attribute">role</text>
+    <text x="105" y="355" class="attribute">status_akun</text>
+  </g>
+
+  <!-- pengaturan -->
+  <g>
+    <rect x="600" y="100" width="400" height="170" rx="8" class="box"/>
+    <rect x="600" y="100" width="400" height="48" rx="8" class="header"/>
+    <text x="800" y="132" text-anchor="middle" class="table-name">pengaturan</text>
+    <text x="625" y="180" class="key">PK kunci</text>
+    <text x="625" y="215" class="attribute">nilai</text>
+  </g>
+
+  <!-- jejak_aktivitas -->
+  <g>
+    <rect x="1120" y="100" width="400" height="360" rx="8" class="box"/>
+    <rect x="1120" y="100" width="400" height="48" rx="8" class="header"/>
+    <text x="1320" y="132" text-anchor="middle" class="table-name">jejak_aktivitas</text>
+    <text x="1145" y="180" class="key">PK id_jejak</text>
+    <text x="1145" y="215" class="attribute">waktu</text>
+    <text x="1145" y="250" class="attribute">id_admin (hubungan logis)</text>
+    <text x="1145" y="285" class="attribute">username</text>
+    <text x="1145" y="320" class="attribute">peran</text>
+    <text x="1145" y="355" class="attribute">aksi</text>
+    <text x="1145" y="390" class="attribute">detail</text>
+  </g>
+
+  <!-- pelanggan -->
+  <g>
+    <rect x="80" y="560" width="400" height="190" rx="8" class="box"/>
+    <rect x="80" y="560" width="400" height="48" rx="8" class="header"/>
+    <text x="280" y="592" text-anchor="middle" class="table-name">pelanggan</text>
+    <text x="105" y="640" class="key">PK id_pelanggan</text>
+    <text x="105" y="675" class="attribute">nama_pelanggan</text>
+    <text x="105" y="710" class="attribute">no_telepon (UNIQUE)</text>
+  </g>
+
+  <!-- booking -->
+  <g>
+    <rect x="600" y="520" width="400" height="390" rx="8" class="box"/>
+    <rect x="600" y="520" width="400" height="48" rx="8" class="header"/>
+    <text x="800" y="552" text-anchor="middle" class="table-name">booking</text>
+    <text x="625" y="600" class="key">PK id_booking</text>
+    <text x="625" y="635" class="attribute">FK id_admin -> admin</text>
+    <text x="625" y="670" class="attribute">FK id_pelanggan -> pelanggan</text>
+    <text x="625" y="705" class="attribute">FK id_paket -> paket_foto</text>
+    <text x="625" y="740" class="attribute">FK id_jadwal -> jadwal_studio</text>
+    <text x="625" y="775" class="attribute">status_booking</text>
+    <text x="625" y="810" class="attribute">dibuat_pada</text>
+  </g>
+
+  <!-- paket_foto -->
+  <g>
+    <rect x="1120" y="560" width="400" height="220" rx="8" class="box"/>
+    <rect x="1120" y="560" width="400" height="48" rx="8" class="header"/>
+    <text x="1320" y="592" text-anchor="middle" class="table-name">paket_foto</text>
+    <text x="1145" y="640" class="key">PK id_paket</text>
+    <text x="1145" y="675" class="attribute">nama_paket</text>
+    <text x="1145" y="710" class="attribute">durasi_sesi (&gt; 0)</text>
+    <text x="1145" y="745" class="attribute">harga (&gt;= 0)</text>
+  </g>
+
+  <!-- jadwal_studio -->
+  <g>
+    <rect x="80" y="850" width="400" height="300" rx="8" class="box"/>
+    <rect x="80" y="850" width="400" height="48" rx="8" class="header"/>
+    <text x="280" y="882" text-anchor="middle" class="table-name">jadwal_studio</text>
+    <text x="105" y="930" class="key">PK id_jadwal</text>
+    <text x="105" y="965" class="attribute">tanggal</text>
+    <text x="105" y="1000" class="attribute">jam_mulai</text>
+    <text x="105" y="1035" class="attribute">jam_selesai</text>
+    <text x="105" y="1070" class="attribute">status_jadwal</text>
+    <text x="105" y="1105" class="attribute">FK id_admin -> admin</text>
+  </g>
+
+  <!-- nota_antrean -->
+  <g>
+    <rect x="1120" y="850" width="400" height="280" rx="8" class="box"/>
+    <rect x="1120" y="850" width="400" height="48" rx="8" class="header"/>
+    <text x="1320" y="882" text-anchor="middle" class="table-name">nota_antrean</text>
+    <text x="1145" y="930" class="key">PK id_nota</text>
+    <text x="1145" y="965" class="attribute">FK id_booking (UNIQUE) -> booking</text>
+    <text x="1145" y="1000" class="attribute">nomor_antrean</text>
+    <text x="1145" y="1035" class="attribute">tanggal_antrean</text>
+    <text x="1145" y="1070" class="attribute">waktu_terbit</text>
+  </g>
+
+  <!-- Relations -->
+  <path d="M480 275 H600" class="relation"/>
+  <text x="520" y="260" class="cardinality">1 : N</text>
+
+  <path d="M280 450 V850" class="relation"/>
+  <text x="294" y="650" class="cardinality">1 : N</text>
+
+  <path d="M480 655 H600" class="relation"/>
+  <text x="520" y="640" class="cardinality">1 : N</text>
+
+  <path d="M1120 655 H1000" class="relation"/>
+  <text x="1040" y="640" class="cardinality">1 : N</text>
+
+  <path d="M480 930 H540 V910 H800 V910" class="relation"/>
+  <text x="515" y="915" class="cardinality">1 : N</text>
+
+  <path d="M1000 760 H1070 V940 H1120" class="relation"/>
+  <text x="1040" y="840" class="cardinality">1 : 1</text>
+
+  <path d="M280 100 V60 H1320 V100" class="logical"/>
+  <text x="780" y="48" class="cardinality">1 : N (hubungan logis, tanpa FK)</text>
+
+  <!-- Legend -->
+  <line x1="80" y1="1170" x2="135" y2="1170" class="relation"/>
+  <text x="150" y="1175" class="legend">Garis penuh = foreign key</text>
+  <line x1="390" y1="1170" x2="445" y2="1170" class="logical"/>
+  <text x="460" y="1175" class="legend">Garis putus = hubungan logis tanpa foreign key</text>
+  <text x="900" y="1175" class="legend">pengaturan berdiri sendiri (tanpa relasi)</text>
+</svg>
